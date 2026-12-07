@@ -3,13 +3,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { GraduationCap, LockKeyhole, UserRound } from "lucide-react";
+import {
+  GraduationCap,
+  LockKeyhole,
+  UserRound,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
 
   const [guNumber, setGuNumber] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -26,7 +33,7 @@ export default function LoginPage() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          guNumber,
+          guNumber: guNumber.trim().toUpperCase(),
           password,
         }),
       });
@@ -34,7 +41,7 @@ export default function LoginPage() {
       const result = await response.json();
 
       if (!response.ok) {
-        setError(result.error || "Login failed");
+        setError(result.error || "Login failed. Please try again.");
         return;
       }
 
@@ -53,8 +60,9 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-100 px-4">
+    <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
+        {/* Header */}
         <div className="mb-7 text-center">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-white">
             <GraduationCap size={34} />
@@ -69,14 +77,16 @@ export default function LoginPage() {
           </p>
         </div>
 
+        {/* Login Form */}
         <form onSubmit={handleLogin} className="space-y-5">
+          {/* GU Number */}
           <div>
             <label className="mb-2 block text-sm font-medium text-slate-700">
               GU Number
             </label>
 
-            <div className="flex items-center rounded-lg border border-slate-300 px-3">
-              <UserRound size={19} className="text-slate-400" />
+            <div className="flex items-center rounded-lg border border-slate-300 px-3 transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
+              <UserRound size={19} className="shrink-0 text-slate-400" />
 
               <input
                 type="text"
@@ -84,36 +94,54 @@ export default function LoginPage() {
                 value={guNumber}
                 onChange={(e) => setGuNumber(e.target.value)}
                 required
-                className="w-full p-3 outline-none"
+                autoComplete="username"
+                className="w-full bg-transparent p-3 text-slate-800 outline-none"
               />
             </div>
           </div>
 
+          {/* Password */}
           <div>
             <label className="mb-2 block text-sm font-medium text-slate-700">
               Password
             </label>
 
-            <div className="flex items-center rounded-lg border border-slate-300 px-3">
-              <LockKeyhole size={19} className="text-slate-400" />
+            <div className="flex items-center rounded-lg border border-slate-300 px-3 transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
+              <LockKeyhole size={19} className="shrink-0 text-slate-400" />
 
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="w-full p-3 outline-none"
+                autoComplete="current-password"
+                className="w-full bg-transparent p-3 text-slate-800 outline-none"
               />
+
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                title={showPassword ? "Hide password" : "Show password"}
+                className="ml-2 shrink-0 text-slate-500 transition hover:text-blue-600"
+              >
+                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+              </button>
             </div>
           </div>
 
+          {/* Error Message */}
           {error && (
-            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
+            <div
+              role="alert"
+              className="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-600"
+            >
               {error}
-            </p>
+            </div>
           )}
 
+          {/* Login Button */}
           <button
             type="submit"
             disabled={loading}
@@ -123,6 +151,7 @@ export default function LoginPage() {
           </button>
         </form>
 
+        {/* Footer */}
         <p className="mt-7 text-center text-xs text-slate-400">
           Student Exam Preparation Portal
         </p>

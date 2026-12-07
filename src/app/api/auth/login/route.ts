@@ -1,13 +1,15 @@
-
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { createAuthClient } from "@/lib/supabase/server-auth";
 
 export async function POST(request: Request) {
   try {
-    const { guNumber, password } = await request.json();
+    const body = await request.json();
 
-    // Validate input
+    const guNumber = body.guNumber;
+    const password = body.password;
+
+    // 1. Validate input
     if (!guNumber || !password) {
       return NextResponse.json(
         { error: "GU Number and password are required" },
@@ -15,47 +17,82 @@ export async function POST(request: Request) {
       );
     }
 
-    // Find user profile using GU Number
+    const normalizedGuNumber = String(guNumber).trim().toUpperCase();
+
+    // 2. Server-side admin client
     const adminClient = createAdminClient();
 
+    // 3. Find profile using GU Number
     const { data: profile, error: profileError } = await adminClient
       .from("profiles")
-      .select("auth_email, role")
-      .eq("gu_number", guNumber.trim().toUpperCase())
-      .single();
+      .select("id, gu_number, auth_email, role, is_blocked")
+      .eq("gu_number", normalizedGuNumber)
+      .maybeSingle();
 
-    // Check profile and email mapping
-    if (profileError || !profile?.auth_email) {
-      console.error("PROFILE LOOKUP ERROR:", profileError?.message);
+    if (profileError) {
+      console.error("PROFILE LOOKUP ERROR:", profileError.message);
 
+      return NextResponse.json(
+        { error: "Unable to find user profile" },
+        { status: 500 }
+      );
+    }
+
+    // 4. Check profile exists
+    if (!profile || !profile.auth_email) {
       return NextResponse.json(
         { error: "GU Number not found or Auth email is not mapped" },
         { status: 401 }
       );
     }
 
-    // Authenticate user with Supabase Auth
+    // 5. Check blocked status
+    if (profile.is_blocked === true) {
+      return NextResponse.json(
+        {
+          error:
+            "Your account has been blocked by the administrator. Please contact admin.",
+        },
+        { status: 403 }
+      );
+    }
+
+    // 6. Cookie-aware Supabase Auth client
     const supabase = await createAuthClient();
 
+    // 7. Authenticate user
     const { data, error } = await supabase.auth.signInWithPassword({
-      email: profile.auth_email,
-      password,
+      email: profile.auth_email.trim(),
+      password: String(password),
     });
 
-    // Show exact authentication error temporarily for debugging
+    // 8. Handle authentication error
     if (error || !data.user) {
       console.error("SUPABASE AUTH LOGIN ERROR:", error?.message);
 
       return NextResponse.json(
-        { error: error?.message || "User authentication failed" },
+        { error: "Invalid GU Number or password" },
         { status: 401 }
       );
     }
 
-    // Login successful
+    // 9. Confirm Auth user matches profile
+    if (data.user.id !== profile.id) {
+      console.error("AUTH USER ID DOES NOT MATCH PROFILE ID");
+
+      await supabase.auth.signOut();
+
+      return NextResponse.json(
+        { error: "Authenticated user does not match the profile" },
+        { status: 403 }
+      );
+    }
+
+    // 10. Successful login
     return NextResponse.json({
       message: "Login successful",
       role: profile.role,
+      guNumber: profile.gu_number,
     });
   } catch (error) {
     console.error("LOGIN SERVER ERROR:", error);
